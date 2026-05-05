@@ -1,5 +1,5 @@
 # CASA0018 Fatigue Monitor Project
-Author: TCYM2 
+Author: Jingyi Peng 
 
 Github repo: https://github.com/jingyi-p1227/CASA0018_Fatigue_Monitor_Project.git
 
