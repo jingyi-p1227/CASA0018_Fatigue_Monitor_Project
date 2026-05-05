@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Fatigue Monitor Project</title>
+    <script src="edge-impulse-standalone.js"></script>
+    <script src="run-impulse.js"></script>
+    <style>
+        body {
+            text-align: center;
+            font-family: sans-serif;
+            transition: background-color 0.3s ease; 
+            background-color: #f5f6fa;
+            margin: 0;
+            padding: 20px;
+        }
+        #webcam {
+            border: 4px solid #353b48;
+            border-radius: 12px;
+            transform: scaleX(-1); 
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+        .stats {
+            font-size: 24px;
+            font-weight: bold;
+            font-family: monospace;
+            background: rgba(255,255,255,0.8);
+            padding: 10px;
+            border-radius: 8px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <h1 style="color: #e84118; margin-bottom: 5px;">⚠️ Fatigue Monitoring System</h1>
+    <h3 style="color: #353b48; margin-top: 0;">Edge AI Local Deployment - Live Camera</h3>
+
+    <audio id="alarm-sound" src="beep.m4a" preload="auto"></audio>
+
+    <div>
+        <video id="webcam" width="400" height="400" autoplay playsinline></video>
+    </div>
+
+    <canvas id="canvas" width="96" height="96" style="display:none;"></canvas>
+
+    <h3 id="status" style="color: #0097e6;">Loading AI Model...</h3>
+    <div class="stats" id="result-text">Waiting for camera...</div>
+
+    <script>
+        (async () => {
+            // 1. Init Edge Impulse Classifier
+            var classifier = new EdgeImpulseClassifier();
+            await classifier.init();
+            document.getElementById('status').innerText = "Model Loaded! System Active.";
+            document.getElementById('status').style.color = "#44bd32";
+
+            // 2. Setup webcam access
+            const video = document.getElementById('webcam');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Ask for camera permission and stream
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+                    video.srcObject = stream;
+                } catch (err) {
+                    alert("Please allow camera access!");
+                }
+            } else {
+                alert("Camera not supported on this browser.");
+            }
+
+            // 3. Run inference loop when video is ready
+            video.addEventListener('loadeddata', () => {
+                
+                // Every 250ms, capture a frame and run inference
+                setInterval(async () => {
+                    // Crop the video frame to a square centered on the face (assuming face is roughly centered)
+                    let minSize = Math.min(video.videoWidth, video.videoHeight);
+                    let startX = (video.videoWidth - minSize) / 2;
+                    let startY = (video.videoHeight - minSize) / 2;
+                    ctx.drawImage(video, startX, startY, minSize, minSize, 0, 0, 96, 96);
+                    
+                    // Extract pixel data from the canvas
+                    const imgData = ctx.getImageData(0, 0, 96, 96).data;
+
+                    // Transform RGBA data to RGB integer array 
+                    let features = [];
+                    for (let i = 0; i < imgData.length; i += 4) {
+                        let r = imgData[i];
+                        let g = imgData[i + 1];
+                        let b = imgData[i + 2];
+                        let rgb = (r << 16) | (g << 8) | b;
+                        features.push(rgb);
+                    }
+
+                    // 4. Run inference and update UI
+                    try {
+                        let res = classifier.classify(features);
+
+                        let closedScore = 0;
+                        let openScore = 0;
+                        
+                        // Retrieve scores for "eyes_closed" and "eyes_open"
+                        for (let i = 0; i < res.results.length; i++) {
+                            if (res.results[i].label.toLowerCase() === 'eyes_closed') {
+                                closedScore = res.results[i].value;
+                            } else if (res.results[i].label.toLowerCase() === 'eyes_open') {
+                                openScore = res.results[i].value;
+                            }
+                        }
+
+                        // Results display
+                        document.getElementById('result-text').innerText = 
+                            `Closed: ${(closedScore*100).toFixed(1)}% | Open: ${(openScore*100).toFixed(1)}%`;
+
+                        // 5. Alarm logic: if eyes closed score is above 80%, trigger alarm
+                        if (closedScore > 0.80) {
+                            document.body.style.backgroundColor = "#ff7979"; // background red for alert
+                            document.getElementById('alarm-sound').play().catch(e => {}); // play alarm sound, ignore if already playing
+                        } else {
+                            document.body.style.backgroundColor = "#f5f6fa"; // reset background color when not fatigued
+                        }
+
+                    } catch (ex) {
+                        console.error(ex);
+                    }
+                }, 250); // Inference every 250ms
+            });
+        })();
+    </script>
+</body>
+</html>
