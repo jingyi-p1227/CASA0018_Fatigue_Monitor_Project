@@ -196,11 +196,11 @@ Although the latest Raspberry Pi 5 hardware presented unique integration deadloc
 
 ## Declaration of Authorship
 
-I, AUTHORS NAME HERE, confirm that the work presented in this assessment is my own. Where information has been derived from other sources, I confirm that this has been indicated in the work.
+I, Jingyi Peng, confirm that the work presented in this assessment is my own. Where information has been derived from other sources, I confirm that this has been indicated in the work.
 
 
 *Jingyi Peng*
 
-28/04/2026
+5/05/2026
 
-Word count: 
+Word count: 1500
